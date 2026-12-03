@@ -831,6 +831,7 @@ pub(super) unsafe extern "system" fn wndproc(
             Ok(())
         }),
         APP_BADGES_CHANGED => with_app("insignias de Windows", App::app_badges_changed),
+        crate::stack::STACK_LOADED => with_app("pila", App::stack_loaded),
         crate::overlays::OVERLAYS_CHANGED => {
             with_app("insignias de apps", |app| {
                 app.sync_badge_visuals()?;

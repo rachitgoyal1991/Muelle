@@ -16,10 +16,10 @@ use crate::{
 
 use super::{
     App, CMD_CLOSE_WINDOW, CMD_EMPTY_BIN, CMD_END_TASK, CMD_FORGET_RECENT, CMD_HIDE_FIXED,
-    CMD_JUMP, CMD_OPEN, CMD_QUIT_APP, CMD_QUIT_DOCK, CMD_REMOVE_FOLDER, CMD_REVEAL,
-    CMD_RUN_AS_ADMIN, CMD_SETTINGS, CMD_SHOW_DESKTOP, CMD_TASK_MANAGER, CMD_TASKBAR_SETTINGS,
-    CMD_TOGGLE_HIDING, CMD_TOGGLE_PIN, CMD_UNGROUP, CMD_WINDOW, MAIN_WINDOW, MENU_TITLE_CHARS,
-    MENU_WINDOWS, MenuRequest, MenuTarget, Outside, Role, Stage,
+    CMD_JUMP, CMD_OPEN, CMD_QUIT_APP, CMD_QUIT_DOCK, CMD_REMOVE_FOLDER, CMD_REMOVE_STACK,
+    CMD_REVEAL, CMD_RUN_AS_ADMIN, CMD_SETTINGS, CMD_SHOW_DESKTOP, CMD_TASK_MANAGER,
+    CMD_TASKBAR_SETTINGS, CMD_TOGGLE_HIDING, CMD_TOGGLE_PIN, CMD_UNGROUP, CMD_WINDOW, MAIN_WINDOW,
+    MENU_TITLE_CHARS, MENU_WINDOWS, MenuRequest, MenuTarget, Outside, Role, Stage,
     events::menu_bar_refresh,
     lifecycle::{main_window, request_quit},
     preferences::{
@@ -455,6 +455,11 @@ impl App {
                 items.push(MenuItem::Separator);
                 items.push(MenuItem::action(CMD_REMOVE_FOLDER, t.remove_from_dock));
             }
+            Role::Stack => {
+                items.push(MenuItem::action(CMD_OPEN, t.open_in_explorer));
+                items.push(MenuItem::Separator);
+                items.push(MenuItem::action(CMD_REMOVE_STACK, t.remove_from_dock));
+            }
             Role::Trash => {
                 items.push(MenuItem::action(CMD_OPEN, t.open));
                 items.push(MenuItem::Separator);
@@ -543,6 +548,10 @@ impl App {
                 }
                 self.config.shortcuts_folder = None;
                 self.refresh()?;
+                None
+            }
+            CMD_REMOVE_STACK => {
+                self.remove_stack(&id)?;
                 None
             }
             CMD_OPEN => {

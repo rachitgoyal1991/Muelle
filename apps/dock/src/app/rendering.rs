@@ -102,6 +102,12 @@ impl App {
         if let Some(folder) = &self.config.shortcuts_folder {
             entries.push(icon(folder, Role::Shortcuts, false));
         }
+        entries.extend(
+            self.config
+                .stacks
+                .iter()
+                .map(|folder| icon(folder, Role::Stack, false)),
+        );
         if self.config.show_downloads
             && let Some(downloads) = &self.downloads
         {
@@ -211,10 +217,13 @@ impl App {
         if let Some(view) = &self.group_view
             && (popup_context_changed
                 || !view.matches_context(Theme::new(key.look), key.scale, key.edge)
-                || self
-                    .roster
-                    .group(&view.group_id)
-                    .is_none_or(|group| group.apps.as_slice() != view.apps()))
+                || if view.stack {
+                    !self.config.stacks.contains(&view.group_id)
+                } else {
+                    self.roster
+                        .group(&view.group_id)
+                        .is_none_or(|group| group.apps.as_slice() != view.apps())
+                })
         {
             self.close_group_view();
         }

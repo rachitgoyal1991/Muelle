@@ -1,7 +1,7 @@
-//! A folder's contents as Explorer lists them, for the dock's folder menu,
-//! and the standard dialog to choose that folder.
+//! A folder's contents as Explorer lists them, for the dock's folder menu
+//! and its stacks, and the standard dialog to choose that folder.
 
-use std::{cmp::Ordering, fs, io, os::windows::fs::MetadataExt};
+use std::{cmp::Ordering, fs, io, os::windows::fs::MetadataExt, time::SystemTime};
 
 use windows::{
     Win32::{
@@ -70,6 +70,55 @@ pub fn list(folder: &str) -> io::Result<Vec<FolderItem>> {
         .collect();
     items.sort_by(explorer_order);
     Ok(items)
+}
+
+/// The `limit` newest items of `folder`, newest first, as a macOS stack
+/// shows them: by when each arrived or last changed (a download is created
+/// when it lands, a copied file keeps its old date but is created anew).
+/// Hidden and system items are left out; `icon` is not filled in.
+///
+/// Requires COM to be initialized on the calling thread.
+pub fn newest(folder: &str, limit: usize) -> io::Result<Vec<FolderItem>> {
+    let mut dated: Vec<(SystemTime, fs::DirEntry)> = fs::read_dir(folder)?
+        .filter_map(Result::ok)
+        .filter_map(|entry| {
+            let meta = entry.metadata().ok()?;
+            if meta.file_attributes() & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM) != 0 {
+                return None;
+            }
+            Some((recency(meta.created().ok(), meta.modified().ok()), entry))
+        })
+        .collect();
+    newest_first(&mut dated, |(when, _)| *when);
+    dated.truncate(limit);
+    Ok(dated
+        .into_iter()
+        .map(|(_, entry)| {
+            let path = entry.path();
+            let is_folder = fs::metadata(&path).is_ok_and(|meta| meta.is_dir());
+            let path = path.to_string_lossy().into_owned();
+            let (name, _) = shell_info(&path);
+            FolderItem {
+                name: name.unwrap_or_else(|| entry.file_name().to_string_lossy().into_owned()),
+                path,
+                is_folder,
+                icon: None,
+            }
+        })
+        .collect())
+}
+
+/// When an item last arrived or changed: the later of its two dates.
+fn recency(created: Option<SystemTime>, modified: Option<SystemTime>) -> SystemTime {
+    created
+        .into_iter()
+        .chain(modified)
+        .max()
+        .unwrap_or(SystemTime::UNIX_EPOCH)
+}
+
+fn newest_first<T>(items: &mut [T], when: impl Fn(&T) -> SystemTime) {
+    items.sort_by_key(|item| std::cmp::Reverse(when(item)));
 }
 
 fn explorer_order(a: &FolderItem, b: &FolderItem) -> Ordering {
@@ -254,6 +303,52 @@ mod tests {
         items.sort_by(explorer_order);
         let names: Vec<&str> = items.iter().map(|item| item.name.as_str()).collect();
         assert_eq!(names, ["alpha", "Zeta", "Beta", "file2", "file10"]);
+    }
+
+    #[test]
+    fn stacks_put_what_arrived_or_changed_last_first() {
+        use std::time::Duration;
+        let at = |seconds| SystemTime::UNIX_EPOCH + Duration::from_secs(seconds);
+        // A file copied in keeps its old modified date but is created now.
+        assert_eq!(recency(Some(at(500)), Some(at(10))), at(500));
+        assert_eq!(recency(Some(at(10)), Some(at(700))), at(700));
+        assert_eq!(recency(None, Some(at(3))), at(3));
+        assert_eq!(recency(None, None), SystemTime::UNIX_EPOCH);
+        let mut items = [("old", at(1)), ("new", at(9)), ("mid", at(5))];
+        newest_first(&mut items, |(_, when)| *when);
+        let names: Vec<&str> = items.iter().map(|(name, _)| *name).collect();
+        assert_eq!(names, ["new", "mid", "old"]);
+    }
+
+    #[test]
+    fn newest_should_list_recent_items_first_without_hidden_ones() -> io::Result<()> {
+        // SAFETY: The shell needs COM on this test thread.
+        let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+        let root = std::env::temp_dir().join(format!("muelle-stack-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root)?;
+        for name in ["first.txt", "second.txt", "third.txt"] {
+            fs::write(root.join(name), b"x")?;
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        fs::write(root.join("hidden.txt"), b"x")?;
+        let hidden = HSTRING::from(root.join("hidden.txt").to_string_lossy().as_ref());
+        // SAFETY: The path lives for the call.
+        unsafe {
+            windows::Win32::Storage::FileSystem::SetFileAttributesW(
+                &hidden,
+                FILE_FLAGS_AND_ATTRIBUTES(FILE_ATTRIBUTE_HIDDEN),
+            )?;
+        }
+        let items = newest(&root.to_string_lossy(), 2)?;
+        let _ = fs::remove_dir_all(&root);
+        let found: Vec<bool> = items
+            .iter()
+            .map(|item| item.path.ends_with("third.txt") || item.path.ends_with("second.txt"))
+            .collect();
+        assert_eq!(found, [true, true]);
+        assert!(items[0].path.ends_with("third.txt"));
+        Ok(())
     }
 
     #[test]

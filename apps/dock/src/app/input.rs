@@ -333,6 +333,13 @@ impl App {
             Role::Start => Some(Outside::OpenStart),
             Role::Window => window_of(&id).and_then(|hwnd| self.activating(vec![hwnd])),
             Role::Shortcuts => self.folder_menu(id)?,
+            // As a group: a click unfolds it, another folds it back.
+            Role::Stack => {
+                if group_was_open.as_deref() != Some(id.as_str()) {
+                    self.request_stack(id);
+                }
+                None
+            }
             Role::Folder | Role::Trash => Some(Outside::Open(id)),
         })
     }

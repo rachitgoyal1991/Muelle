@@ -11,7 +11,7 @@ use windows::{
         UI::{
             Shell::{
                 IShellItem, IShellItem2, IShellItemImageFactory, SHCreateItemFromParsingName,
-                SHDefExtractIconW, SIIGBF_ICONONLY,
+                SHDefExtractIconW, SIIGBF_ICONONLY, SIIGBF_RESIZETOFIT,
             },
             WindowsAndMessaging::{DestroyIcon, GetIconInfo, HICON, ICONINFO},
         },
@@ -173,6 +173,25 @@ unsafe fn string_property(item: &IShellItem2, key: &PROPERTYKEY) -> Option<Strin
         windows::Win32::System::Com::CoTaskMemFree(Some(value.0.cast()));
         text.filter(|text| !text.is_empty())
     }
+}
+
+/// What Explorer shows for the file or folder at `path` at `size` pixels: a
+/// photo's or document's thumbnail when it has one, its icon otherwise.
+/// It may read the file: call it off the UI thread.
+#[must_use]
+pub fn preview(path: &str, size: u32) -> Option<IconImage> {
+    let side = size as i32;
+    // SAFETY: The path lives for the call; the bitmap is owned from here.
+    let bitmap = unsafe {
+        let factory: IShellItemImageFactory =
+            SHCreateItemFromParsingName(&HSTRING::from(path), None).ok()?;
+        OwnedBitmap(
+            factory
+                .GetImage(SIZE { cx: side, cy: side }, SIIGBF_RESIZETOFIT)
+                .ok()?,
+        )
+    };
+    read_pixels(&bitmap)
 }
 
 /// The icon of a shell item (a file, a folder, a known folder) at `size`

@@ -10,6 +10,14 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 ### English
 
+- Folders can be pinned to the Dock as stacks, as on macOS. Drop a folder
+  between the Dock's icons to add it at the right, next to Downloads. A click
+  unfolds its 30 newest files as a fan, or as a grid when there are many,
+  with thumbnails for photos and documents; a click on a file opens it, and
+  the last item opens the folder in Explorer. Files dropped on a stack go
+  into its folder. Right-click a stack and choose Remove from Dock to take it
+  away; the folder itself is not touched.
+
 - Claude's usage now shows with only Claude Desktop signed in (issue #101).
   Current Desktop versions write their log to `%LOCALAPPDATA%\Claude\logs`,
   outside their data folder, so the reader never found the account and showed
@@ -69,6 +77,14 @@ copia la sección de la versión que se publica a la release de GitHub.
   space. With no room it waits hidden, without polling or a running action timer.
 
 ### Español
+
+- Las carpetas se pueden anclar al Dock como pilas, como en macOS. Suelta una
+  carpeta entre los iconos del Dock para añadirla a la derecha, junto a
+  Descargas. Un clic despliega sus 30 archivos más recientes en abanico, o en
+  cuadrícula si son muchos, con miniaturas de fotos y documentos; un clic en
+  un archivo lo abre, y el último elemento abre la carpeta en el Explorador.
+  Los archivos soltados sobre una pila van a su carpeta. Para quitarla, haz
+  clic derecho sobre ella y elige Quitar del Dock; la carpeta no se toca.
 
 - El uso de Claude ya se muestra con solo Claude Desktop (issue #101). Las
   versiones actuales de Desktop escriben su registro en

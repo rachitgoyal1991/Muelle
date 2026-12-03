@@ -5,6 +5,7 @@ pub(super) const TEXT: Strings = Strings {
     new_window: "&Nova janela",
     keep_in_dock: "&Manter no Dock",
     show_in_explorer: "Mostrar no &Explorador de Arquivos",
+    open_in_explorer: "Abrir no Explorador de Arquivos",
     quit_app: "&Sair",
     end_task: "&Encerrar tarefa",
     end_task_failed: "Não foi possível encerrar a tarefa. O aplicativo pode ter mudado ou exigir mais permissões. Abra o menu novamente ou use o Gerenciador de Tarefas (Ctrl+Shift+Esc).",

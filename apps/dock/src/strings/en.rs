@@ -12,6 +12,7 @@ pub(super) const TEXT: Strings = Strings {
     new_window: "&New Window",
     keep_in_dock: "&Keep in Dock",
     show_in_explorer: "Show in &Explorer",
+    open_in_explorer: "Open in Explorer",
     quit_app: "&Quit",
     end_task: "&End task",
     end_task_failed: "The task could not be ended. The app may have changed or need more permissions. Reopen its menu or use Task Manager (Ctrl+Shift+Esc).",

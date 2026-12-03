@@ -22,6 +22,8 @@ pub struct Strings {
     pub new_window: &'static str,
     pub keep_in_dock: &'static str,
     pub show_in_explorer: &'static str,
+    /// A stack's last item, and its icon's menu: opens the folder.
+    pub open_in_explorer: &'static str,
     pub quit_app: &'static str,
     pub end_task: &'static str,
     pub end_task_failed: &'static str,

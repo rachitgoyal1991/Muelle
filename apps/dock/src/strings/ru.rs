@@ -12,6 +12,7 @@ pub(super) const TEXT: Strings = Strings {
     new_window: "&Новое окно",
     keep_in_dock: "&Оставить в Dock",
     show_in_explorer: "Показать в &проводнике",
+    open_in_explorer: "Открыть в проводнике",
     quit_app: "&Выйти",
     end_task: "&Снять задачу",
     end_task_failed: "Не удалось снять задачу. Возможно, приложение изменилось или требуются дополнительные права. Откройте его меню снова или воспользуйтесь диспетчером задач (Ctrl+Shift+Esc).",

@@ -12,6 +12,7 @@ pub(super) const TEXT: Strings = Strings {
     new_window: "&Nueva ventana",
     keep_in_dock: "&Mantener en el Dock",
     show_in_explorer: "Mostrar en el &Explorador",
+    open_in_explorer: "Abrir en el Explorador",
     quit_app: "&Salir",
     end_task: "&Finalizar tarea",
     end_task_failed: "No se pudo finalizar la tarea. La app puede haber cambiado o requerir más permisos. Vuelve a abrir su menú o usa el Administrador de tareas (Ctrl+Mayús+Esc).",

@@ -307,6 +307,7 @@ const CMD_REMOVE_FOLDER: u32 = 16;
 const CMD_FORGET_RECENT: u32 = 17;
 const CMD_END_TASK: u32 = 18;
 const CMD_HIDE_FIXED: u32 = 19;
+const CMD_REMOVE_STACK: u32 = 20;
 const CMD_WINDOW: u32 = 100;
 /// Jump list entries start here, after any window command.
 const CMD_JUMP: u32 = 1000;
@@ -391,6 +392,8 @@ enum Role {
     Folder,
     /// The shortcuts folder: a click opens its contents as a menu.
     Shortcuts,
+    /// A folder pinned as a stack: a click unfolds its newest files.
+    Stack,
     Trash,
 }
 
@@ -528,8 +531,16 @@ enum DropAction {
     Nothing,
     OpenWith(String),
     Recycle,
-    Transfer { folder: String, copy: bool },
-    Pin { id: String, before: Option<String> },
+    Transfer {
+        folder: String,
+        copy: bool,
+    },
+    Pin {
+        id: String,
+        before: Option<String>,
+    },
+    /// A folder dropped between icons becomes a stack.
+    Stack(String),
 }
 
 impl DropAction {
@@ -545,7 +556,7 @@ impl DropAction {
                     DROPEFFECT_MOVE
                 }
             }
-            Self::Pin { .. } => DROPEFFECT_LINK,
+            Self::Pin { .. } | Self::Stack(_) => DROPEFFECT_LINK,
         }
     }
 }
@@ -746,6 +757,8 @@ pub(crate) struct App {
     incoming: Vec<String>,
     /// What dropping `incoming` between icons would pin.
     incoming_pin: Option<String>,
+    /// The folder dropping `incoming` between icons would add as a stack.
+    incoming_stack: Option<String>,
     /// Something (files, text, an image) is being dragged over the dock.
     drag_over: bool,
     /// The entry a drag is resting on, which springs open on `SPRING_TIMER`.
@@ -795,6 +808,8 @@ pub(crate) struct App {
     /// The group whose view a press on the dock closed: releasing on that
     /// group then leaves it closed rather than opening it again.
     group_was_open: Option<String>,
+    /// The stack clicked, while its files are read (see `stack`).
+    stack_request: Option<String>,
     /// The icon following the pointer while an app is dragged out of a group.
     ghost: Option<DragGhost>,
     menu_open: bool,

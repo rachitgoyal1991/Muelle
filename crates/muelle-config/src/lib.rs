@@ -171,6 +171,10 @@ pub struct Config {
     /// menu, with a submenu for each folder inside, like a Windows 10 taskbar
     /// toolbar. Only one: the user arranges the folder as they like.
     pub shortcuts_folder: Option<String>,
+    /// Folders pinned at the right of the dock as stacks (macOS): a click
+    /// unfolds their newest files as a fan or a grid. Pinned by dropping a
+    /// folder on the dock.
+    pub stacks: Vec<String>,
     // Retired switches, whose saved values are ignored: the attention
     // indicator follows Windows' own "Show badges on taskbar apps"; icons
     // always bounce for attention; window previews always have a close
@@ -513,6 +517,13 @@ impl Config {
             .shortcuts_folder
             .map(|folder| folder.trim().to_owned())
             .filter(|folder| !folder.is_empty());
+        let mut stacks: Vec<String> = Vec::with_capacity(self.stacks.len());
+        for folder in self.stacks.iter().map(|folder| folder.trim()) {
+            if !folder.is_empty() && !stacks.iter().any(|kept| kept.eq_ignore_ascii_case(folder)) {
+                stacks.push(folder.to_owned());
+            }
+        }
+        self.stacks = stacks;
         self.menu_bar_clock_target = self
             .menu_bar_clock_target
             .map(|target| target.trim().to_owned())
@@ -596,6 +607,7 @@ impl Default for Config {
             appearance: Appearance::Auto,
             menu_bar_appearance: None,
             shortcuts_folder: None,
+            stacks: Vec::new(),
         }
     }
 }
@@ -1311,6 +1323,15 @@ mod tests {
         fs::write(&path, r#"{"shortcutsFolder":"D:\\Racc"}"#).ok();
         let config = load(&path).ok().flatten().unwrap_or_default();
         assert_eq!(config.shortcuts_folder.as_deref(), Some(r"D:\Racc"));
+    }
+
+    #[test]
+    fn stacks_load_and_are_kept_once_each_without_blanks() -> serde_json::Result<()> {
+        let config: Config =
+            serde_json::from_str(r#"{"stacks": ["D:\\Docs", " ", "d:\\docs", "E:\\Shots "]}"#)?;
+        assert_eq!(config.sanitized().stacks, [r"D:\Docs", r"E:\Shots"]);
+        assert!(Config::default().stacks.is_empty());
+        Ok(())
     }
 
     #[test]

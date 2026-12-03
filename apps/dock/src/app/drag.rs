@@ -218,7 +218,7 @@ impl App {
                 DropAction::OpenWith(id)
             }
             Role::Trash => DropAction::Recycle,
-            Role::Folder => DropAction::Transfer {
+            Role::Folder | Role::Stack => DropAction::Transfer {
                 copy: !self
                     .incoming
                     .iter()
@@ -234,6 +234,9 @@ impl App {
 
     /// A single app or shortcut dropped between icons is pinned there.
     pub(super) fn pin_action(&self, state: &muelle_core::magnify::Magnified) -> DropAction {
+        if let Some(folder) = &self.incoming_stack {
+            return DropAction::Stack(folder.clone());
+        }
         let Some(id) = self.incoming_pin.clone() else {
             return DropAction::Nothing;
         };
@@ -265,6 +268,20 @@ impl App {
         self.incoming_pin = match incoming.as_slice() {
             [file] if tracker::is_shortcut(file) => pins::shortcut_id(std::path::Path::new(file)),
             [file] => Some(normalize_id(file)).filter(|id| id.ends_with(".exe")),
+            _ => None,
+        };
+        // A single folder, not yet a stack, would become one.
+        self.incoming_stack = match incoming.as_slice() {
+            [file]
+                if std::path::Path::new(file).is_dir()
+                    && !self
+                        .config
+                        .stacks
+                        .iter()
+                        .any(|stack| stack.eq_ignore_ascii_case(file)) =>
+            {
+                Some(file.clone())
+            }
             _ => None,
         };
         self.incoming = incoming;
@@ -453,6 +470,10 @@ impl App {
                     save_settings(&self.roster, &self.config);
                     self.refresh()?;
                 }
+                None
+            }
+            DropAction::Stack(folder) => {
+                self.add_stack(folder)?;
                 None
             }
         };

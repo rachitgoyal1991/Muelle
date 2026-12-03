@@ -5,6 +5,7 @@ pub(super) const TEXT: Strings = Strings {
     new_window: "新建窗口",
     keep_in_dock: "保留在程序坞中",
     show_in_explorer: "在文件资源管理器中显示",
+    open_in_explorer: "在文件资源管理器中打开",
     quit_app: "退出",
     end_task: "结束任务",
     end_task_failed: "无法结束任务。应用可能已更改或需要更高权限。请重新打开菜单，或使用任务管理器 (Ctrl+Shift+Esc)。",

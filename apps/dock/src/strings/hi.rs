@@ -5,6 +5,7 @@ pub(super) const TEXT: Strings = Strings {
     new_window: "नई विंडो",
     keep_in_dock: "डॉक में रखें",
     show_in_explorer: "फ़ाइल एक्सप्लोरर में दिखाएँ",
+    open_in_explorer: "फ़ाइल एक्सप्लोरर में खोलें",
     quit_app: "बाहर निकलें",
     end_task: "कार्य समाप्त करें",
     end_task_failed: "कार्य समाप्त नहीं हो सका। ऐप बदल गया होगा या अधिक अनुमति चाहिए। मेन्यू फिर खोलें या टास्क मैनेजर (Ctrl+Shift+Esc) इस्तेमाल करें।",

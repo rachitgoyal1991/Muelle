@@ -5,6 +5,7 @@ pub(super) const TEXT: Strings = Strings {
     new_window: "نافذة جديدة",
     keep_in_dock: "إبقاء في Dock",
     show_in_explorer: "إظهار في مستكشف الملفات",
+    open_in_explorer: "فتح في مستكشف الملفات",
     quit_app: "إنهاء",
     end_task: "إنهاء المهمة",
     end_task_failed: "تعذر إنهاء المهمة. ربما تغيّر التطبيق أو يتطلب صلاحيات إضافية. أعد فتح قائمته أو استخدم مدير المهام (Ctrl+Shift+Esc).",

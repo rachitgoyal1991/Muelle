@@ -338,6 +338,9 @@ struct ItemVisual {
 
 pub struct GroupView {
     pub group_id: String,
+    /// A folder's stack (see `stack`) rather than a group of apps: its
+    /// items are files, which open but never leave it.
+    pub stack: bool,
     hwnd: HWND,
     dock: HWND,
     target: Option<DesktopWindowTarget>,
@@ -420,6 +423,7 @@ impl GroupView {
         }
         let mut view = Self {
             group_id,
+            stack: false,
             hwnd,
             dock: place.dock,
             target: None,
