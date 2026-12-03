@@ -10,12 +10,41 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 ### English
 
+- Less battery use while idle: with the Dock hidden, it no longer checks
+  the pointer position 12-60 times a second when the pointer is still. It
+  stops after half a second without movement and resumes on the first
+  movement, so revealing is just as fast. Measured on an idle desktop, the
+  Dock's wake-ups fell from about 25 to about 6 per second.
+
+- The menu bar scans running processes for AI clients once per refresh
+  instead of twice.
+
+- Memory is trimmed after 30 seconds without animations instead of 3, so
+  moving between icons no longer pages the Dock's memory back in.
+
+- The menu bar's system monitor pauses while the session is locked.
+
 - Alt+Tab hides and pauses the persistent mascot, then resumes the same pose,
   animations and remaining action time. Menu-bar layout changes preserve its
   position wherever it fits; otherwise its path is constrained to the free
   space. With no room it waits hidden, without polling or a running action timer.
 
 ### Español
+
+- Menos batería en reposo: con el Dock oculto, ya no consulta la posición
+  del puntero 12-60 veces por segundo cuando el puntero está quieto. Se
+  detiene tras medio segundo sin movimiento y vuelve con el primer
+  movimiento, así que aparece igual de rápido. Medido en un escritorio en
+  reposo, el Dock pasó de unas 25 a unas 6 activaciones por segundo.
+
+- La barra superior recorre los procesos en busca de clientes de IA una vez
+  por actualización, no dos.
+
+- La memoria se recorta tras 30 segundos sin animaciones en vez de 3, así
+  que pasar entre iconos ya no vuelve a cargar la memoria del Dock.
+
+- El monitor del sistema de la barra superior se pausa con la sesión
+  bloqueada.
 
 - Alt+Tab oculta y pausa la mascota permanente; después retoma la misma pose,
   animaciones y tiempo restante. Los cambios de espacio de la barra conservan

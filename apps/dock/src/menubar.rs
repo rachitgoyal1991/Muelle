@@ -606,6 +606,10 @@ pub struct MenuBar {
     /// The system monitor's counters, only while it samples (issue #64).
     monitor: Option<muelle_shell::monitor::Sampler>,
     monitor_reading: muelle_shell::monitor::Reading,
+    /// The session is locked: nobody can see the system monitor.
+    session_locked: bool,
+    /// Whether the bar last asked for the monitor (shown), kept for unlock.
+    monitor_shown: bool,
     /// Widest each monitor column has been at this scale: digits changing
     /// width must not shift the rest of the bar every two seconds.
     monitor_widths: (f32, [f32; 2]),
@@ -1464,6 +1468,8 @@ impl MenuBar {
             accessory_retry_at: Instant::now() + Duration::from_secs(60),
             monitor: None,
             monitor_reading: muelle_shell::monitor::Reading::default(),
+            session_locked: false,
+            monitor_shown: false,
             monitor_widths: (0.0, [0.0; 2]),
             hwnd,
             _target: target,
@@ -2662,11 +2668,10 @@ impl MenuBar {
         let Some(monitor) = system::primary_monitor() else {
             return Ok(());
         };
-        let active_providers = if self.usage.is_some() {
-            usage::active_providers()
-        } else {
-            ActiveProviders::default()
-        };
+        // One process scan per refresh, shared with the usage monitor below.
+        let scan = self.usage.is_some().then(usage::ActiveScan::now);
+        let active_providers =
+            scan.map_or_else(ActiveProviders::default, usage::ActiveScan::providers);
         let track = self.media.as_ref().and_then(media::Watch::snapshot);
         self.panel = available_panel(
             self.panel,
@@ -2681,8 +2686,9 @@ impl MenuBar {
         } else if self.visible
             && (!self.auto_hide || self.revealed)
             && let Some(usage) = &mut self.usage
+            && let Some(scan) = scan
         {
-            usage.refresh(false);
+            usage.refresh_with(false, scan);
         }
         let appearance = appearance::menu_bar();
         let look = Look {
@@ -2726,8 +2732,11 @@ impl MenuBar {
     /// Samples only while the monitor is on and the bar shows; a hidden or
     /// auto-hidden bar costs nothing (issue #64).
     fn sync_monitor(&mut self, shown: bool) {
-        // A copy shows the primary bar's readings.
-        let wanted = self.widgets.system_monitor && shown && self.mirror.is_none();
+        self.monitor_shown = shown;
+        // A copy shows the primary bar's readings. A locked session hides
+        // the bar behind the lock screen, so sampling every 2 s stops too.
+        let wanted =
+            self.widgets.system_monitor && shown && !self.session_locked && self.mirror.is_none();
         if wanted == self.monitor.is_some() {
             return;
         }
@@ -2748,6 +2757,12 @@ impl MenuBar {
                 let _ = KillTimer(Some(self.hwnd), MONITOR_TIMER);
             }
         }
+    }
+
+    /// Pauses the system monitor while the session is locked.
+    pub fn set_session_locked(&mut self, locked: bool) {
+        self.session_locked = locked;
+        self.sync_monitor(self.monitor_shown);
     }
 
     /// A new sample of the system monitor; redraws if what it shows changed.

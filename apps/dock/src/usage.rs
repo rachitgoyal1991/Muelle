@@ -200,8 +200,21 @@ impl ActiveProviders {
 
 /// Only show a provider while its local client is running. A stored login by
 /// itself does not imply the client is in use.
-pub fn active_providers() -> ActiveProviders {
-    active_clients().providers
+/// One scan of the running AI clients, to share between the menu bar's
+/// panel choice and `Monitor::refresh_with`: each scan walks every process.
+#[derive(Clone, Copy)]
+pub struct ActiveScan(ActiveClients);
+
+impl ActiveScan {
+    #[must_use]
+    pub fn now() -> Self {
+        Self(active_clients())
+    }
+
+    #[must_use]
+    pub fn providers(self) -> ActiveProviders {
+        self.0.providers
+    }
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
@@ -498,10 +511,15 @@ impl Monitor {
     }
 
     pub fn refresh(&mut self, force: bool) {
+        self.refresh_with(force, ActiveScan::now());
+    }
+
+    /// `refresh` with a scan the caller already made.
+    pub fn refresh_with(&mut self, force: bool, scan: ActiveScan) {
         if self.running.swap(true, Ordering::AcqRel) {
             return;
         }
-        let active = active_clients();
+        let active = scan.0;
         if !active.providers.any() {
             self.running.store(false, Ordering::Release);
             self.mark_inactive();

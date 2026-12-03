@@ -1,7 +1,16 @@
 //! Observes screen edges on a dedicated timer thread while auto-hide is active.
+//!
+//! The pointer is sampled on a timer only while it moves. Once it has been
+//! still for `STILL_FOR` (and no reveal is counting down), the timer stops and
+//! a low-level mouse hook waits for the next movement instead, so a resting
+//! pointer, a locked session or a display that is off cost no wake-ups. The
+//! hook wakes the thread on the first movement, so reveals are not delayed.
 
 use std::{
-    sync::{Mutex, MutexGuard, PoisonError},
+    sync::{
+        Mutex, MutexGuard, PoisonError,
+        atomic::{AtomicBool, AtomicU32, Ordering},
+    },
     thread::{self, JoinHandle},
     time::{Duration, Instant},
 };
@@ -9,11 +18,12 @@ use std::{
 use anyhow::Result;
 use muelle_core::frame::DockEdge;
 use windows::Win32::{
-    Foundation::{HWND, LPARAM, POINT, RECT, WPARAM},
-    System::Threading::GetCurrentThreadId,
+    Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
+    System::{LibraryLoader::GetModuleHandleW, Threading::GetCurrentThreadId},
     UI::WindowsAndMessaging::{
-        GetCursorPos, GetMessageW, KillTimer, MSG, PM_NOREMOVE, PeekMessageW, PostMessageW,
-        PostThreadMessageW, SetTimer, WM_APP, WM_QUIT, WM_TIMER,
+        CallNextHookEx, GetCursorPos, GetMessageW, HHOOK, KillTimer, MSG, PM_NOREMOVE,
+        PeekMessageW, PostMessageW, PostThreadMessageW, SetTimer, SetWindowsHookExW,
+        UnhookWindowsHookEx, WH_MOUSE_LL, WM_APP, WM_QUIT, WM_TIMER,
     },
 };
 
@@ -29,6 +39,15 @@ const SAMPLE_MS: u32 = 80;
 /// frame, so arriving there is seen at once instead of up to 80 ms late.
 const NEAR_SAMPLE_MS: u32 = 16;
 const NEAR: i32 = 96;
+/// How long the pointer must rest before sampling stops until it moves again.
+const STILL_FOR: Duration = Duration::from_millis(500);
+/// Posted to the watcher thread to resume sampling: by its mouse hook on the
+/// first movement, or when the watched edges change under a resting pointer.
+const WAKE: u32 = WM_APP + 27;
+/// The watcher thread, for `wake`; 0 while none runs.
+static WATCH_THREAD: AtomicU32 = AtomicU32::new(0);
+/// A `WAKE` is queued and not handled yet: the hook posts at most one.
+static WAKE_POSTED: AtomicBool = AtomicBool::new(false);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Target {
@@ -152,6 +171,12 @@ impl Edges {
         self.dock_edge = edge;
     }
 
+    /// Whether a reveal is counting down, which needs timely samples even
+    /// while the pointer rests on the edge.
+    fn dwelling(&self) -> bool {
+        self.entered.is_some()
+    }
+
     fn dwell(&mut self, point: POINT, now: Instant) -> Reveal {
         self.observe(point, now);
         let (Some(entered), Some(target)) = (self.entered, self.target) else {
@@ -175,11 +200,13 @@ fn lock() -> MutexGuard<'static, Edges> {
 /// shows or is gone.
 pub fn set_menu_bar(bar: HWND, top: Option<RECT>) {
     lock().set_top(bar.0 as isize, top);
+    wake();
 }
 
 /// The displays a hidden dock can come out on, from `edge` of each.
 pub fn set_dock_monitors(screens: Vec<RECT>, edge: DockEdge) {
     lock().set_screens(screens, edge);
+    wake();
 }
 
 pub fn poll(point: POINT) -> Reveal {
@@ -204,6 +231,54 @@ pub fn retry_on_move(target: Target) {
         edges.target = None;
         edges.entered = None;
     }
+    drop(edges);
+    wake();
+}
+
+/// Resumes sampling if the watcher rests: the edges changed, so a pointer
+/// that has not moved may now be on one.
+fn wake() {
+    let thread = WATCH_THREAD.load(Ordering::Acquire);
+    if thread != 0 && !WAKE_POSTED.swap(true, Ordering::AcqRel) {
+        // SAFETY: Posting a scalar to the watcher's own queue.
+        unsafe {
+            let _ = PostThreadMessageW(thread, WAKE, WPARAM(0), LPARAM(0));
+        }
+    }
+}
+
+/// Runs on the watcher thread, which installed it, only while it rests.
+unsafe extern "system" fn wake_on_move(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
+    if code >= 0 {
+        wake();
+    }
+    // SAFETY: Standard forwarding to the next hook in the chain.
+    unsafe { CallNextHookEx(None, code, w, l) }
+}
+
+/// Tracks how long the pointer has stayed at one position.
+#[derive(Default)]
+struct Stillness {
+    last: Option<(i32, i32)>,
+    since: Option<Instant>,
+}
+
+impl Stillness {
+    /// Records a sample; returns whether the pointer has rested for `STILL_FOR`.
+    fn rested(&mut self, point: POINT, now: Instant) -> bool {
+        let at = (point.x, point.y);
+        if self.last != Some(at) {
+            self.last = Some(at);
+            self.since = Some(now);
+            return false;
+        }
+        self.since
+            .is_some_and(|since| now.saturating_duration_since(since) >= STILL_FOR)
+    }
+
+    fn reset(&mut self) {
+        *self = Self::default();
+    }
 }
 
 pub struct EdgeWatch {
@@ -226,21 +301,52 @@ impl EdgeWatch {
                         let _ = sender.send(Err(windows::core::Error::from_thread()));
                         return;
                     }
-                    let _ = sender.send(Ok(GetCurrentThreadId()));
+                    let thread = GetCurrentThreadId();
+                    WAKE_POSTED.store(false, Ordering::Release);
+                    WATCH_THREAD.store(thread, Ordering::Release);
+                    let _ = sender.send(Ok(thread));
                     let mut every = SAMPLE_MS;
+                    let mut still = Stillness::default();
+                    // Some while resting: sampling stopped, the hook waits.
+                    let mut resting: Option<HHOOK> = None;
                     while GetMessageW(&mut msg, None, 0, 0).0 > 0 {
-                        if msg.message == WM_TIMER {
-                            let wanted = if sample_cursor() {
-                                NEAR_SAMPLE_MS
-                            } else {
-                                SAMPLE_MS
-                            };
-                            if wanted != every {
-                                every = wanted;
-                                // The same id replaces this thread's timer.
-                                SetTimer(None, timer, every, None);
+                        match msg.message {
+                            WM_TIMER if resting.is_none() => {
+                                let sample = sample_cursor();
+                                let wanted = if sample.near {
+                                    NEAR_SAMPLE_MS
+                                } else {
+                                    SAMPLE_MS
+                                };
+                                if wanted != every {
+                                    every = wanted;
+                                    // The same id replaces this thread's timer.
+                                    SetTimer(None, timer, every, None);
+                                }
+                                let rested = sample
+                                    .point
+                                    .is_some_and(|point| still.rested(point, Instant::now()));
+                                if rested && !sample.dwelling {
+                                    resting = rest(timer);
+                                }
                             }
+                            WAKE => {
+                                WAKE_POSTED.store(false, Ordering::Release);
+                                if let Some(hook) = resting.take() {
+                                    let _ = UnhookWindowsHookEx(hook);
+                                    still.reset();
+                                    every = SAMPLE_MS;
+                                    SetTimer(None, timer, every, None);
+                                    // Sample now: the pointer may already be at an edge.
+                                    sample_cursor();
+                                }
+                            }
+                            _ => {}
                         }
+                    }
+                    WATCH_THREAD.store(0, Ordering::Release);
+                    if let Some(hook) = resting {
+                        let _ = UnhookWindowsHookEx(hook);
                     }
                     let _ = KillTimer(None, timer);
                 }
@@ -280,17 +386,52 @@ impl Drop for EdgeWatch {
     }
 }
 
-/// Reads the pointer; returns whether it is near a watched edge.
-fn sample_cursor() -> bool {
+/// Stops sampling and waits for the pointer to move. Returns the hook that
+/// will wake the thread, or none if it could not be installed, in which case
+/// sampling simply continues as before.
+///
+/// # Safety
+/// Call only on the watcher thread, which owns `timer` and pumps messages.
+unsafe fn rest(timer: usize) -> Option<HHOOK> {
+    // SAFETY: The hook procedure lives in this module for the whole process,
+    // and this thread pumps messages, as low-level hooks require.
+    let hook = unsafe {
+        let module = GetModuleHandleW(None).ok()?;
+        SetWindowsHookExW(WH_MOUSE_LL, Some(wake_on_move), Some(module.into()), 0).ok()?
+    };
+    // SAFETY: This thread's own timer.
+    unsafe {
+        let _ = KillTimer(None, timer);
+    }
+    Some(hook)
+}
+
+struct Sample {
+    /// None if the pointer could not be read.
+    point: Option<POINT>,
+    near: bool,
+    dwelling: bool,
+}
+
+/// Reads the pointer and notifies the dock if what it is over changed.
+fn sample_cursor() -> Sample {
     let mut point = POINT::default();
     // SAFETY: The output is live and this thread only reads cursor position.
     if unsafe { GetCursorPos(&mut point) }.is_err() {
-        return false;
+        return Sample {
+            point: None,
+            near: false,
+            dwelling: false,
+        };
     }
     let mut near = false;
+    // Unknown (lock busy): keep sampling rather than rest.
+    let mut dwelling = true;
     let window = EDGES.try_lock().ok().and_then(|mut edges| {
         near = edges.near(point);
-        (edges.window != 0 && edges.observe(point, Instant::now())).then_some(edges.window)
+        let changed = edges.window != 0 && edges.observe(point, Instant::now());
+        dwelling = edges.dwelling();
+        changed.then_some(edges.window)
     });
     if let Some(window) = window {
         // SAFETY: Post a scalar notification without waiting for the UI.
@@ -298,11 +439,30 @@ fn sample_cursor() -> bool {
             let _ = PostMessageW(Some(HWND(window as *mut _)), CHANGED, WPARAM(0), LPARAM(0));
         }
     }
-    near
+    Sample {
+        point: Some(point),
+        near,
+        dwelling,
+    }
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sampling_rests_only_after_the_pointer_stays_still() {
+        let start = Instant::now();
+        let at = |x| POINT { x, y: 40 };
+        let mut still = Stillness::default();
+        assert!(!still.rested(at(10), start));
+        assert!(!still.rested(at(10), start + STILL_FOR / 2));
+        // Any movement starts the wait over.
+        assert!(!still.rested(at(11), start + STILL_FOR));
+        assert!(!still.rested(at(11), start + STILL_FOR + STILL_FOR / 2));
+        assert!(still.rested(at(11), start + STILL_FOR * 2));
+        still.reset();
+        assert!(!still.rested(at(11), start + STILL_FOR * 3));
+    }
 
     #[test]
     #[ignore = "Requires a Windows desktop and a stationary pointer"]

@@ -200,7 +200,10 @@ const TASKBAR_MAX_ATTEMPTS: u8 = 50;
 /// Just after sign-in, antivirus can hold its launch for several seconds.
 const GUARD_READY_WAIT: std::time::Duration = std::time::Duration::from_secs(15);
 const TRIM_TIMER: usize = 4;
-const TRIM_DELAY_MS: u32 = 3000;
+/// Trim the working set only after this long without animating. Each
+/// animation restarts the timer; trimming between hovers made the next hover
+/// page the dock's memory back in (CPU and a slower first frame).
+const TRIM_DELAY_MS: u32 = 30_000;
 const BIN_TIMER: usize = 5;
 const BIN_DELAY_MS: u32 = 300;
 const HIDE_TIMER: usize = 6;
