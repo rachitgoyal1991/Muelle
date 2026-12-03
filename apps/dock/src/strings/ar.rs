@@ -47,4 +47,8 @@ pub(super) const TEXT: Strings = Strings {
     jump_frequent: "متكررة",
     jump_recent: "حديثة",
     jump_tasks: "المهام",
+    a11y_dock: "Dock",
+    a11y_running: "قيد التشغيل",
+    a11y_notifications: "{n} إشعارات",
+    a11y_new_notifications: "إشعارات جديدة",
 };

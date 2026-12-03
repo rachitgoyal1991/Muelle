@@ -82,6 +82,7 @@ impl App {
                 || self.hovering
                 || self.drag.is_some()
                 || self.switching
+                || self.keyboard.is_some()
                 || self.preview.is_some()
                 || self.group_view.is_some())
         {

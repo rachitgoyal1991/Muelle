@@ -47,6 +47,9 @@ pub struct Theme {
     sheen: u8,
     /// The rim's brightness at its corners and sides (see `GlassSurface`).
     rim: [u8; 4],
+    /// The rim's colour: white light on glass, the text colour in high
+    /// contrast.
+    rim_color: [u8; 3],
     separator: Color,
     shadow: Color,
     indicator: Color,
@@ -94,6 +97,11 @@ impl Theme {
             glass,
         } = look;
         let pick = |clear: Color, solid: Color| if glass { clear } else { solid };
+        let (window, text) = if material == Material::HighContrast {
+            crate::appearance::system_colors()
+        } else {
+            ([0; 3], [0; 3])
+        };
         let tint = match (material, light) {
             (Material::Standard, true) => pick(rgba(255, 255, 255, 46), rgba(226, 226, 228, 255)),
             (Material::Standard, false) => pick(rgba(28, 28, 30, 82), rgba(44, 44, 46, 255)),
@@ -104,8 +112,10 @@ impl Theme {
                 pick(rgba(245, 249, 255, 36), rgba(230, 234, 240, 255))
             }
             (Material::LiquidGlass, false) => pick(rgba(22, 28, 38, 68), rgba(34, 40, 50, 255)),
+            (Material::HighContrast, _) => solid(window),
         };
         let (sheen, rim) = match (material, light) {
+            (Material::HighContrast, _) => (0, [255; 4]),
             (Material::Standard, _) => (38, [150, 40, 30, 105]),
             (Material::Frosted, true) => (46, [190, 60, 50, 135]),
             (Material::Frosted, false) => (30, [115, 35, 28, 90]),
@@ -125,7 +135,24 @@ impl Theme {
             (Material::Clear, _) => pick(rgba(24, 24, 28, 112), tint),
             (Material::LiquidGlass, true) => pick(rgba(245, 249, 255, 132), tint),
             (Material::LiquidGlass, false) => pick(rgba(26, 32, 42, 120), tint),
+            (Material::HighContrast, _) => tint,
         };
+        if material == Material::HighContrast {
+            // Everything that marks something is drawn in the text colour.
+            return Self {
+                light,
+                glass: false,
+                tint,
+                lens: false,
+                panel_tint,
+                sheen,
+                rim,
+                rim_color: text,
+                separator: solid(text),
+                shadow: rgba(0, 0, 0, 0),
+                indicator: solid(text),
+            };
+        }
         Self {
             light,
             glass,
@@ -134,6 +161,7 @@ impl Theme {
             panel_tint,
             sheen,
             rim,
+            rim_color: [255; 3],
             separator: if light {
                 rgba(0, 0, 0, 56)
             } else {
@@ -166,6 +194,7 @@ impl Theme {
                 pick(rgba(245, 249, 255, 112), rgba(236, 240, 246, 255))
             }
             (Material::LiquidGlass, false) => pick(rgba(22, 28, 38, 136), rgba(30, 36, 46, 255)),
+            (Material::HighContrast, _) => solid(crate::appearance::system_colors().0),
         };
         Self {
             tint,
@@ -297,10 +326,10 @@ impl GlassSurface {
         rim_brush.SetEndPoint(v2(1.0, 1.0))?;
         rim_brush.SetInterpolationSpace(CompositionColorSpace::RgbLinear)?;
         let stops = rim_brush.ColorStops()?;
+        let [r, g, b] = theme.rim_color;
         for (at, alpha) in [0.0, 0.35, 0.65, 1.0].into_iter().zip(theme.rim) {
-            stops.Append(
-                &c.CreateColorGradientStopWithOffsetAndColor(at, rgba(255, 255, 255, alpha))?,
-            )?;
+            stops
+                .Append(&c.CreateColorGradientStopWithOffsetAndColor(at, rgba(r, g, b, alpha))?)?;
         }
         let rim_geometry = c.CreateRoundedRectangleGeometry()?;
         rim_geometry.SetOffset(v2(stroke / 2.0, stroke / 2.0))?;
@@ -321,6 +350,11 @@ impl GlassSurface {
 
 /// Outline of the icon a dragged app would join in a group.
 const MERGE_ACCENT: Color = rgba(80, 150, 255, 230);
+
+/// An opaque system colour.
+const fn solid([r, g, b]: [u8; 3]) -> Color {
+    rgba(r, g, b, 255)
+}
 
 const fn rgba(r: u8, g: u8, b: u8, a: u8) -> Color {
     Color {

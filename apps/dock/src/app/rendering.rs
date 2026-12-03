@@ -632,6 +632,11 @@ impl App {
                 self.entries
                     .iter()
                     .position(|entry| entry.id.as_deref() == Some(merge))
+            })
+            // The keyboard's focus ring is the same frame a merge shows.
+            .or_else(|| {
+                let focus = self.keyboard.as_ref()?.index;
+                (self.drag.is_none() && focus < self.entries.len()).then_some(focus)
             });
         if drag.is_some() {
             self.hovered = None;
@@ -687,6 +692,14 @@ impl App {
                 };
                 self.thumbnails.place(hwnd, slot, corner, opacity);
             }
+        }
+        if crate::accessibility::active() {
+            let rects: Vec<RECT> = state
+                .rects
+                .iter()
+                .map(|rect| stage.screen_rect(*rect))
+                .collect();
+            self.publish_accessibility(&rects);
         }
         self.sync_weather();
         Ok(())

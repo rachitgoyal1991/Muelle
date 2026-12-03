@@ -311,15 +311,29 @@ impl App {
         if self.pointer_at_click()?.is_none() {
             return Ok(None);
         }
-        let Some(entry) = self.hovered.and_then(|index| self.entries.get(index)) else {
+        let Some(index) = self.hovered else {
+            return Ok(None);
+        };
+        if self.entries[index].id.as_deref() != Some(pressed_id) {
+            return Ok(None);
+        }
+        self.activate_entry(index, group_was_open)
+    }
+
+    /// What clicking the dock entry `index` does: by pointer, keyboard or a
+    /// screen reader. `group_was_open` is the group that was unfolded when
+    /// the click started.
+    pub(super) fn activate_entry(
+        &mut self,
+        index: usize,
+        group_was_open: Option<String>,
+    ) -> Result<Option<Outside>> {
+        let Some(entry) = self.entries.get(index) else {
             return Ok(None);
         };
         let (Some(id), role) = (entry.id.clone(), entry.role) else {
             return Ok(None);
         };
-        if id != pressed_id {
-            return Ok(None);
-        }
 
         Ok(match role {
             Role::App => self.click_app(id),

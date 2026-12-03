@@ -63,6 +63,14 @@ pub struct Strings {
     pub jump_frequent: &'static str,
     pub jump_recent: &'static str,
     pub jump_tasks: &'static str,
+    /// What screen readers call the dock.
+    pub a11y_dock: &'static str,
+    /// Read after an app's name when it has windows open.
+    pub a11y_running: &'static str,
+    /// A badge count; `{n}` is replaced by the number.
+    pub a11y_notifications: &'static str,
+    /// A badge without a count.
+    pub a11y_new_notifications: &'static str,
 }
 
 /// 0 = not chosen yet (follow Windows). Nonzero values identify static catalogs.

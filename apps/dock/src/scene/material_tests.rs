@@ -305,3 +305,28 @@ fn liquid_glass_has_a_quieter_centre_and_readable_panels_in_both_palettes() {
         assert!(!frosted.lens);
     }
 }
+
+#[test]
+fn high_contrast_is_solid_and_drawn_in_the_system_colours() {
+    let (window, text) = crate::appearance::system_colors();
+    for light in [false, true] {
+        let look = Look {
+            material: Material::HighContrast,
+            light,
+            glass: false,
+        };
+        for theme in [
+            Theme::new(look),
+            Theme::for_bar(look),
+            Theme::for_popup_look(look),
+        ] {
+            assert_eq!(theme.tint, solid(window));
+            assert!(!theme.glass && !theme.lens);
+            assert_eq!(theme.sheen, 0);
+            assert_eq!(theme.rim, [255; 4]);
+            assert_eq!(theme.rim_color, text);
+            assert_eq!(theme.separator, solid(text));
+            assert_eq!(theme.indicator, solid(text));
+        }
+    }
+}

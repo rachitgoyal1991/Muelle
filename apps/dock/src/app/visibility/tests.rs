@@ -111,6 +111,7 @@ impl Fixture {
             update_tried: None,
             follow: None,
             pointed: false,
+            keyboard: None,
             pending_drop: None,
             bounces: HashMap::new(),
             minimized: Vec::new(),

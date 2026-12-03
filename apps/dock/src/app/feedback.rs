@@ -70,7 +70,7 @@ pub(super) fn entry_overlay(
 
 /// The badge an entry's app keeps in Windows' notification platform, if
 /// any (issue #74): for a group, its first app that has one.
-fn entry_badge(
+pub(super) fn entry_badge(
     badges: &std::collections::HashMap<String, muelle_shell::app_badges::Badge>,
     entry: &Entry,
 ) -> Option<muelle_shell::app_badges::Badge> {

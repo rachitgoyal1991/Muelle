@@ -47,4 +47,8 @@ pub(super) const TEXT: Strings = Strings {
     jump_frequent: "常用",
     jump_recent: "最近使用",
     jump_tasks: "任务",
+    a11y_dock: "程序坞",
+    a11y_running: "正在运行",
+    a11y_notifications: "{n} 条通知",
+    a11y_new_notifications: "新通知",
 };

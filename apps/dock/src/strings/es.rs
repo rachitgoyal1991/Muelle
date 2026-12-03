@@ -47,4 +47,8 @@ pub(super) const TEXT: Strings = Strings {
     folder_unavailable: "Carpeta no disponible",
     change_folder: "&Cambiar de carpeta…",
     remove_from_dock: "&Quitar del Dock",
+    a11y_dock: "Dock",
+    a11y_running: "en ejecución",
+    a11y_notifications: "{n} notificaciones",
+    a11y_new_notifications: "notificaciones nuevas",
 };

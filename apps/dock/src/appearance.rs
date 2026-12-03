@@ -11,6 +11,15 @@ use std::sync::atomic::{AtomicU8, Ordering};
 
 use muelle_config::Appearance;
 use muelle_shell::system::{transparency_enabled, uses_light_theme};
+use windows::Win32::{
+    Graphics::Gdi::{COLOR_WINDOW, COLOR_WINDOWTEXT, GetSysColor},
+    UI::{
+        Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW},
+        WindowsAndMessaging::{
+            SPI_GETHIGHCONTRAST, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW,
+        },
+    },
+};
 
 /// What the glass is made of.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -20,10 +29,15 @@ pub enum Material {
     Frosted,
     Clear,
     LiquidGlass,
+    /// Windows high contrast is on: solid, in the system's own colours
+    /// (`system_colors`), whatever theme Settings chose.
+    HighContrast,
 }
 
 #[cfg(test)]
 impl Material {
+    /// The materials a theme in Settings can choose. High contrast replaces
+    /// them all, and is only ever solid (see `contrast_look`).
     pub const ALL: [Self; 4] = [
         Self::Standard,
         Self::Frosted,
@@ -98,7 +112,55 @@ pub fn resolve(choice: Appearance, system_light: bool, glass: bool) -> Look {
     }
 }
 
+/// Whether Windows high contrast is on.
+#[must_use]
+pub fn high_contrast() -> bool {
+    let mut contrast = HIGHCONTRASTW {
+        cbSize: size_of::<HIGHCONTRASTW>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: The output is a valid structure of the size the call expects.
+    let read = unsafe {
+        SystemParametersInfoW(
+            SPI_GETHIGHCONTRAST,
+            contrast.cbSize,
+            Some((&raw mut contrast).cast()),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        )
+    };
+    read.is_ok() && contrast.dwFlags.contains(HCF_HIGHCONTRASTON)
+}
+
+/// The high-contrast theme's window background and text, as RGB.
+#[must_use]
+pub fn system_colors() -> ([u8; 3], [u8; 3]) {
+    let rgb = |index| {
+        // SAFETY: GetSysColor takes any index and has no other inputs.
+        let color = unsafe { GetSysColor(index) };
+        [color as u8, (color >> 8) as u8, (color >> 16) as u8]
+    };
+    (rgb(COLOR_WINDOW), rgb(COLOR_WINDOWTEXT))
+}
+
+/// Light backgrounds take dark content (Rec. 709 luma).
+fn is_light(rgb: [u8; 3]) -> bool {
+    let [r, g, b] = rgb.map(f32::from);
+    0.2126 * r + 0.7152 * g + 0.0722 * b > 127.5
+}
+
+/// High contrast replaces every theme, and is never see-through.
+fn contrast_look() -> Look {
+    Look {
+        material: Material::HighContrast,
+        light: is_light(system_colors().0),
+        glass: false,
+    }
+}
+
 fn look_of(choice: Appearance) -> Look {
+    if high_contrast() {
+        return contrast_look();
+    }
     let system_light = matches!(
         choice,
         Appearance::Auto | Appearance::Frosted | Appearance::LiquidGlass
@@ -170,6 +232,15 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn high_contrast_backgrounds_pick_their_content_tone() {
+        assert!(is_light([255, 255, 255]));
+        assert!(is_light([255, 250, 239]));
+        assert!(!is_light([0, 0, 0]));
+        assert!(!is_light([32, 32, 32]));
+        assert!(!contrast_look().glass);
     }
 
     #[test]

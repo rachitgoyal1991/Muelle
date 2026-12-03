@@ -23,6 +23,7 @@ mod events;
 mod feedback;
 mod groups;
 mod input;
+mod keyboard;
 mod lifecycle;
 mod menus;
 mod preferences;
@@ -762,6 +763,8 @@ pub(crate) struct App {
     follow: Option<SwitcherFollow>,
     /// The magnifier rests on the icon selected in Alt+Tab, not the pointer.
     pointed: bool,
+    /// The dock has keyboard focus (see `keyboard.rs`).
+    keyboard: Option<keyboard::Focus>,
     pending_drop: Option<Outside>,
     bounces: HashMap<String, Bounce>,
     /// Minimized windows, in the order they were minimized.

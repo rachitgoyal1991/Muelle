@@ -250,6 +250,12 @@ impl App {
         if self.pointer_at_click()?.is_none() {
             return Ok(None);
         }
+        self.context_menu()
+    }
+
+    /// The menu of the icon `hovered` marks, by pointer or keyboard, or the
+    /// dock menu.
+    pub(super) fn context_menu(&mut self) -> Result<Option<Outside>> {
         let Some(stage) = &self.stage else {
             return Ok(None);
         };

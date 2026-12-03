@@ -47,4 +47,8 @@ pub(super) const TEXT: Strings = Strings {
     jump_frequent: "अक्सर इस्तेमाल हुए",
     jump_recent: "हाल के",
     jump_tasks: "कार्य",
+    a11y_dock: "Dock",
+    a11y_running: "चल रहा है",
+    a11y_notifications: "{n} सूचनाएँ",
+    a11y_new_notifications: "नई सूचनाएँ",
 };

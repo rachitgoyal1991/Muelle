@@ -274,6 +274,7 @@ pub fn run() -> Result<()> {
             update_tried: None,
             follow: None,
             pointed: false,
+            keyboard: None,
             pending_drop: None,
             bounces: HashMap::new(),
             minimized: Vec::new(),
@@ -313,6 +314,7 @@ pub fn run() -> Result<()> {
             muelle_shell::dock_link::CONFIG_CHANGED,
         ));
         MAIN_WINDOW.store(visual.0 as isize, Ordering::Relaxed);
+        super::keyboard::register_hotkey(input);
         // The dock inherits the "ignore Ctrl+C" attribute from its parent
         // (some tools enable it), so clear it to ensure Ctrl+C is handled.
         let _ = SetConsoleCtrlHandler(None, false);

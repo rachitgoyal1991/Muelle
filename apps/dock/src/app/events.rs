@@ -9,22 +9,22 @@ use windows::Win32::{
     System::Ole::DROPEFFECT,
     UI::{
         Accessibility::HWINEVENTHOOK,
-        Input::KeyboardAndMouse::GetCapture,
+        Input::KeyboardAndMouse::{GetCapture, VK_F4, VK_F10},
         WindowsAndMessaging::{
             DefWindowProcW, EVENT_OBJECT_CLOAKED, EVENT_OBJECT_LOCATIONCHANGE,
             EVENT_OBJECT_UNCLOAKED, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND,
             EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MOVESIZEEND, HMENU, KillTimer, MA_ACTIVATE,
             MA_NOACTIVATE, OBJID_WINDOW, PostMessageW, PostQuitMessage, SPI_SETDESKWALLPAPER,
             SetTimer, WM_CAPTURECHANGED, WM_DESTROY, WM_DISPLAYCHANGE, WM_DPICHANGED,
-            WM_DWMCOLORIZATIONCOLORCHANGED, WM_INITMENUPOPUP, WM_LBUTTONDOWN, WM_LBUTTONUP,
-            WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_RBUTTONUP,
-            WM_SETTINGCHANGE, WM_THEMECHANGED, WM_TIMER, WM_WTSSESSION_CHANGE, WTS_SESSION_LOCK,
-            WTS_SESSION_UNLOCK,
+            WM_DWMCOLORIZATIONCOLORCHANGED, WM_GETOBJECT, WM_HOTKEY, WM_INITMENUPOPUP, WM_KEYDOWN,
+            WM_KILLFOCUS, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP,
+            WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_RBUTTONUP, WM_SETTINGCHANGE, WM_SYSKEYDOWN,
+            WM_THEMECHANGED, WM_TIMER, WM_WTSSESSION_CHANGE, WTS_SESSION_LOCK, WTS_SESSION_UNLOCK,
         },
     },
 };
 
-use crate::{edge_watch, folder_menu, multi_window_view::MultiWindowAction};
+use crate::{accessibility, edge_watch, folder_menu, multi_window_view::MultiWindowAction};
 
 use super::{
     APP_BADGES_CHANGED, APPBAR_CALLBACK, ASSETS_DELAY_MS, ASSETS_READY, ASSETS_TIMER, App,
@@ -38,6 +38,7 @@ use super::{
     TASKBAR_DELAY_MS, TASKBAR_PREFS_CHANGED, TASKBAR_TAKEN, TASKBAR_TIMER, TRIM_TIMER,
     UPDATE_TIMER, WELCOME_TIMER, WM_MOUSELEAVE, WM_POWERBROADCAST,
     feedback::query_bin_in_background,
+    keyboard,
     lifecycle::{is_tracked, main_window},
     with_app, with_app_then,
 };
@@ -570,6 +571,34 @@ pub(super) unsafe extern "system" fn wndproc(
             }
             with_app("iconos del shell", App::assets_ready);
         }
+        WM_HOTKEY if w.0 == keyboard::HOTKEY as usize => {
+            with_app("atajo del Dock", App::on_hotkey);
+        }
+        WM_KEYDOWN => with_app_then("teclado", |app| app.on_key(w.0 as u16)),
+        // Shift+F10 opens the focused icon's menu. Alt+F4 would close the
+        // dock's window, and with it the dock, so it does nothing here.
+        WM_SYSKEYDOWN if w.0 == usize::from(VK_F10.0) || w.0 == usize::from(VK_F4.0) => {
+            with_app_then("teclado", |app| app.on_key(w.0 as u16));
+        }
+        WM_KILLFOCUS => keyboard::post_focus_lost(hwnd),
+        keyboard::FOCUS_LOST => with_app("foco del teclado", App::on_focus_lost),
+        accessibility::INVOKE => {
+            with_app_then("lector de pantalla", |app| app.activate_entry(w.0, None));
+        }
+        accessibility::PUBLISH => with_app("lector de pantalla", App::render),
+        accessibility::FOCUS => {
+            with_app("lector de pantalla", |app| app.focus_by_automation(w.0));
+        }
+        WM_GETOBJECT => {
+            // The visual window is layered and click-through; the input
+            // window above it is the dock for assistive tools.
+            if hwnd != main_window()
+                && let Some(result) = accessibility::on_get_object(hwnd, w, l)
+            {
+                return result;
+            }
+            return unsafe { DefWindowProcW(hwnd, msg, w, l) };
+        }
         WM_MOUSEMOVE => with_app("movimiento del ratón", App::on_mouse_move),
         WM_MOUSELEAVE => with_app("salida del ratón", App::on_tracked_mouse_leave),
         MENU_BAR_START => with_app("barra superior", App::start_menu_bar),
@@ -850,6 +879,9 @@ pub(super) unsafe extern "system" fn wndproc(
         // A folder's submenu in the shortcuts folder's menu is about to open.
         WM_INITMENUPOPUP if folder_menu::init_popup(HMENU(w.0 as *mut _)) => {}
         WM_DESTROY => {
+            if hwnd != main_window() {
+                accessibility::on_destroy(hwnd);
+            }
             unsafe { PostQuitMessage(0) };
         }
         _ if SHELL_HOOK.get() == Some(&msg) => match w.0 {

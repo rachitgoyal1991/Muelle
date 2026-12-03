@@ -10,12 +10,42 @@ copia la sección de la versión que se publica a la release de GitHub.
 
 ### English
 
+- Screen readers can use the Dock. Narrator, NVDA and other UI Automation
+  tools see it as a toolbar named "Dock", with a button for each icon: its
+  name, whether it is running and its notification badge. Invoking a button
+  opens it, as a click does.
+
+- The Dock works from the keyboard. Win+Shift+D focuses it, and reveals it if
+  it is hidden. The arrow keys, Home and End move between icons, Enter or
+  Space opens one (Shift+Enter opens a new window), the menu key or
+  Shift+F10 opens its menu, and Esc gives focus back. The focused icon is
+  magnified, named and framed.
+
+- With Windows high contrast on, the Dock, the menu bar and their panels are
+  drawn solid in the high-contrast theme's own colours, whatever theme is
+  chosen in Settings.
+
 - Alt+Tab hides and pauses the persistent mascot, then resumes the same pose,
   animations and remaining action time. Menu-bar layout changes preserve its
   position wherever it fits; otherwise its path is constrained to the free
   space. With no room it waits hidden, without polling or a running action timer.
 
 ### Español
+
+- Los lectores de pantalla pueden usar el Dock. Narrador, NVDA y otras
+  herramientas de UI Automation lo ven como una barra de herramientas llamada
+  "Dock", con un botón por icono: su nombre, si está abierto y su badge de
+  notificaciones. Invocar un botón lo abre, como un clic.
+
+- El Dock funciona con el teclado. Win+Mayús+D le da el foco y lo muestra si
+  está oculto. Las flechas, Inicio y Fin recorren los iconos, Intro o Espacio
+  abre uno (Mayús+Intro abre una ventana nueva), la tecla de menú o Mayús+F10
+  abre su menú y Esc devuelve el foco. El icono con foco se amplía, muestra
+  su nombre y lleva un marco.
+
+- Con el contraste alto de Windows activado, el Dock, la barra superior y sus
+  paneles se dibujan sólidos con los colores del tema de contraste alto,
+  sea cual sea el tema elegido en Configuración.
 
 - Alt+Tab oculta y pausa la mascota permanente; después retoma la misma pose,
   animaciones y tiempo restante. Los cambios de espacio de la barra conservan
